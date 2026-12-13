@@ -1953,13 +1953,13 @@ const App={
 
 
   /* ============================================================
-     MEAL PHOTO — on-device suggestions (ai/foodai.js).
+     MEAL PHOTO — on-device suggestions (foodai.js).
      Suggestions only: nothing is saved until the person confirms.
      ============================================================ */
   loadFoodAI(){
     if(window.FoodAI) return Promise.resolve();
     return new Promise((res,rej)=>{
-      const s=document.createElement("script"); s.src="ai/foodai.js";
+      const s=document.createElement("script"); s.src="foodai.js";
       s.onload=res; s.onerror=()=>rej(new Error("ai script")); document.head.appendChild(s);
     });
   },
