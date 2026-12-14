@@ -562,7 +562,14 @@ button.row:active{transform:scale(.99)}
 .tpl .s{display:block;font-size:13px;color:var(--text-3);font-weight:400;margin-top:1px}
 .exlog{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:12px}
 .exlog .h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.exlog .h .n{font-weight:600;font-size:16.5px}
+.exlog .h .n{font-weight:600;font-size:16.5px;flex:1;min-width:0}
+.exlog .h .tools{display:flex;gap:4px;align-items:center}
+.exlog .h .iconbtn,.row .tools .iconbtn{width:34px;height:34px;min-width:34px}
+.row .tools{display:flex;gap:2px;align-items:center}
+.iconbtn[disabled]{opacity:.3;pointer-events:none}
+.rtn{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rtn .tools{display:flex;gap:6px;align-items:center;flex-shrink:0}.rtn .info{min-width:0;flex:1}.rtn .info .t{font-weight:600;font-size:15.5px;display:block}
+.rtn .info .s{font-size:13px;color:var(--text-3);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pr{font-size:12px;font-weight:600;color:var(--accent-ink);background:var(--accent-soft);padding:4px 11px;border-radius:var(--r-full)}
 .setrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .setrow .n{width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;
@@ -775,6 +782,8 @@ const UI = {
   copy:o=>I(`<rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M15 6.5V5.2A1.2 1.2 0 0 0 13.8 4H5.2A1.2 1.2 0 0 0 4 5.2v8.6A1.2 1.2 0 0 0 5.2 15h1.3"/>`,o),
   check:o=>I(`<path d="m4.5 12.5 5 5 10-11"/>`,o),
   x:o=>I(`<path d="M6 6l12 12M18 6 6 18"/>`,o),
+  up:o=>I(`<path d="m6 14 6-6 6 6"/>`,o),
+  down:o=>I(`<path d="m6 10 6 6 6-6"/>`,o),
   search:o=>I(`<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>`,o),
   clock:o=>I(`<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`,o),
   flame:o=>I(`<path d="M12 3s4.5 3.8 4.5 8.2c0 2.2-1.2 3.6-2.6 4.2.3-1.6-.4-3.2-1.9-4.4-.3 2.3-1.6 3-2.8 4.1-1 .9-1.7 2-1.7 3.1A5.5 5.5 0 0 0 18 18c0-6-6-9-6-15Z"/>`,o),
@@ -1178,6 +1187,7 @@ const FOODS = [
  {n:"סמוזי פירות",cat:"משקאות",kcal:60,p:0.8,c:14,f:0.3,fib:1.2,por:[{n:"כוס",g:300}],k:"סמודי סמוזי שייק פירות משקה",est:1},
 ];
 const CATS=["הכול","חלבון","דגים","חלב","דגנים","מאפים","קטניות","ירקות","פירות","שומנים","רטבים","חטיפים","ממתקים","מנות מוכנות","משקאות"];
+const ROUTINE_ID="routine_morning";
 const MEALS=[{k:"בוקר",i:"sunrise"},{k:"צהריים",i:"sun"},{k:"ביניים",i:"apple"},{k:"ערב",i:"moon"}];
 const DEFAULT_SETTINGS={name:"טליה",kcalGoal:1800,pGoal:120,cGoal:180,fGoal:55,waterGoal:2500,minGoal:60,stepGoal:10000,weekPlan:{}};
 
@@ -1744,12 +1754,13 @@ const App={
     c2.appendChild(el("div","sect","יומן אכילה"));
     this.mealList(c2);
 
+    this.routineCard(a);
     if(this.weeklyTime()) this.weekCard(a);
     this.waterCard(b);
     if(!this.weeklyTime()) this.weekCard(b);
 
     /* saved meals */
-    const saved=Object.entries(DB.state.savedMeals).map(([id,x])=>({id,...x}));
+    const saved=Object.entries(DB.state.savedMeals).filter(([id])=>id!==ROUTINE_ID).map(([id,x])=>({id,...x}));
     const sc=el("div","card");
     sc.innerHTML=`<div class="ch"><h3><span class="ic-badge">${UI.bolt({s:17})}</span>ארוחות שמורות</h3></div>`;
     if(saved.length){
@@ -2309,6 +2320,42 @@ const App={
     $("#fq2").oninput=e=>render(e.target.value.trim());
     render("");
   },
+  routineCard(parent){
+    const r=DB.state.savedMeals[ROUTINE_ID], card=el("div","card");
+    if(!r||!(r.items||[]).length){
+      card.innerHTML=`<div class="ch"><h3><span class="ic-badge">${UI.bolt({s:17})}</span>שגרת בוקר</h3></div>
+        <div class="emptyline" style="padding-top:0">למשל קפה ועוגיה שאת לוקחת כל בוקר. מגדירים פעם אחת, ומוסיפים ליומן בלחיצה.</div>`;
+      const nb=el("button","linkbtn"); nb.type="button"; nb.innerHTML=`${UI.plus({s:17})} הגדרת שגרת בוקר`;
+      nb.onclick=()=>this.editRoutine(); card.appendChild(nb); parent.appendChild(card); return;
+    }
+    const names=r.items.map(i=>i.name).join(" · ");
+    const bf=dayFood(this.date).filter(x=>x.meal==="בוקר").map(x=>x.name), done=r.items.every(i=>bf.includes(i.name));
+    const row=el("div","rtn");
+    row.innerHTML=`<span class="info"><span class="t">${esc(r.name||"שגרת בוקר")}</span><span class="s">${esc(names)}</span><span class="s num">${round(r.kcal)} קק"ל</span></span>`;
+    const act=el("span","tools");
+    const add=el("button","btn sm auto"); add.type="button"; add.style.cssText="width:auto;padding-inline:16px";
+    add.innerHTML=done?"נוסף היום ✓":`${UI.plus({s:16})} הוספה`;
+    add.onclick=()=>{
+      if(done){ this.confirmSheet("להוסיף שוב?","השגרה כבר נוספה לבוקר של היום.",()=>this.addRoutine(r),"כן, הוסיפי"); return; }
+      this.addRoutine(r);
+    };
+    const ed=el("button","iconbtn"); ed.type="button"; ed.setAttribute("aria-label","עריכת שגרת הבוקר"); ed.innerHTML=UI.pencil({s:16});
+    ed.onclick=()=>this.editRoutine();
+    act.append(add,ed); row.appendChild(act);
+    card.appendChild(row); parent.appendChild(card);
+  },
+  addRoutine(r){
+    const ids=[];
+    (r.items||[]).forEach(it=>{ const id=DB.id(); ids.push(id);
+      DB.set("foodlog",id,{name:it.name,ik:it.ik,cat:it.cat,meal:"בוקר",date:this.date,grams:it.grams,kcal:it.kcal,p:it.p,c:it.c,f:it.f,fib:it.fib||0}); });
+    toast((r.name||"שגרת בוקר")+" נוספה לבוקר ✓",{label:"ביטול",run:()=>ids.forEach(id=>DB.del("foodlog",id))});
+  },
+  editRoutine(){
+    const r=DB.state.savedMeals[ROUTINE_ID];
+    this._mealItems=r?JSON.parse(JSON.stringify(r.items||[])):[];
+    this._mealName=r?r.name:"שגרת בוקר"; this._mealId=ROUTINE_ID;
+    this.mealBuilder(true);
+  },
   pickMealTarget(m){
     this.chooseMeal(target=>{
       (m.items||[]).forEach(it=>DB.set("foodlog",DB.id(),{name:it.name,ik:it.ik,cat:it.cat,meal:target,date:this.date,grams:it.grams,kcal:it.kcal,p:it.p,c:it.c,f:it.f,fib:it.fib||0}));
@@ -2610,10 +2657,14 @@ const App={
     this._tplEx.forEach((ex,i)=>{
       const r=el("div","row");
       r.innerHTML=`<span class="body"><span class="t">${esc(ex.name)}</span><span class="s num">${ex.sets} סטים × ${ex.reps} חזרות</span></span>`;
-      const x=el("button","iconbtn"); x.type="button"; x.style.cssText="width:36px;height:36px;min-width:36px";
-      x.setAttribute("aria-label","הסרת "+ex.name); x.innerHTML=UI.x({s:16});
-      x.onclick=()=>{ this._tplName=$("#tn").value; this._tplEx.splice(i,1); this.tplEditor(); };
-      r.appendChild(x); box.appendChild(r);
+      const tools=el("span","tools");
+      const mk=(ic,label,fn,dis)=>{ const b=el("button","iconbtn"); b.type="button"; b.setAttribute("aria-label",label); b.innerHTML=ic; if(dis) b.disabled=true; b.onclick=fn; tools.appendChild(b); };
+      const mv=d=>()=>{ this._tplName=$("#tn").value; const j=i+d, t=this._tplEx[i]; this._tplEx[i]=this._tplEx[j]; this._tplEx[j]=t; this.tplEditor(); };
+      mk(UI.up({s:18}),"הזזה למעלה",mv(-1),i===0);
+      mk(UI.down({s:18}),"הזזה למטה",mv(1),i===this._tplEx.length-1);
+      mk(UI.pencil({s:16}),"עריכת "+ex.name,()=>{ this._tplName=$("#tn").value; this.editTplExercise(i); });
+      mk(UI.x({s:16}),"הסרת "+ex.name,()=>{ this._tplName=$("#tn").value; this._tplEx.splice(i,1); this.tplEditor(); });
+      r.appendChild(tools); box.appendChild(r);
     });
     $("#addEx").onclick=()=>{ this._tplName=$("#tn").value; this.addExercise(); };
     $("#saveT").onclick=()=>{
@@ -2622,6 +2673,18 @@ const App={
       if(!this._tplEx.length){ toast("הוסיפי תרגילים"); return; }
       DB.set("templates",this._tplId||DB.id(),{name:n,exercises:this._tplEx});
       this.closeSheet(); toast("תוכנית נשמרה ✓");
+    };
+  },
+  editTplExercise(i){
+    const ex=this._tplEx[i];
+    this.sheet(`<h2 id="sheet-title">עריכת תרגיל</h2>
+      <div class="field"><label for="en">שם התרגיל</label><input id="en" value="${esc(ex.name)}"></div>
+      <div class="row2"><div class="field"><label for="es">מס' סטים</label><input id="es" type="number" inputmode="numeric" value="${ex.sets}" min="1"></div>
+        <div class="field"><label for="er">חזרות (יעד)</label><input id="er" type="number" inputmode="numeric" value="${ex.reps}" min="1"></div></div>
+      <button type="button" class="btn" id="saveE2">שמירה</button>`);
+    $("#saveE2").onclick=()=>{
+      const n=$("#en").value.trim(); if(!n){ toast("הכניסי שם"); return; }
+      this._tplEx[i]={name:n,sets:+$("#es").value||3,reps:+$("#er").value||10}; this.tplEditor();
     };
   },
   addExercise(){
@@ -2660,7 +2723,10 @@ const App={
     ses.exercises.forEach((ex,ei)=>{
       const pr=this.exercisePR(ex.name);
       const c=el("div","exlog");
-      c.innerHTML=`<div class="h"><div class="n">${esc(ex.name)}</div>${pr?`<div class="pr num">שיא ${pr} ק"ג</div>`:""}</div>`;
+      c.innerHTML=`<div class="h"><div class="n">${esc(ex.name)}${pr?` <span class="pr num">שיא ${pr} ק"ג</span>`:""}</div>
+        <div class="tools"><button type="button" class="iconbtn" data-mv="-1" data-e="${ei}" aria-label="הזזה למעלה" ${ei===0?"disabled":""}>${UI.up({s:18})}</button>
+        <button type="button" class="iconbtn" data-mv="1" data-e="${ei}" aria-label="הזזה למטה" ${ei===ses.exercises.length-1?"disabled":""}>${UI.down({s:18})}</button>
+        <button type="button" class="iconbtn" data-ex="${ei}" aria-label="אפשרויות לתרגיל">${UI.dots({s:17})}</button></div></div>`;
       ex.sets.forEach((st,si)=>{
         const row=el("div","setrow");
         row.innerHTML=
@@ -2697,6 +2763,11 @@ const App={
     v.querySelectorAll(".setrow input").forEach(inp=>{
       inp.onchange=()=>{ ses.exercises[+inp.dataset.e].sets[+inp.dataset.s][inp.dataset.k]=inp.value; };
     });
+    v.querySelectorAll(".exlog [data-mv]").forEach(b=>b.onclick=()=>{
+      const i=+b.dataset.e, j=i+ +b.dataset.mv; if(j<0||j>=ses.exercises.length) return;
+      const t=ses.exercises[i]; ses.exercises[i]=ses.exercises[j]; ses.exercises[j]=t; this.render();
+    });
+    v.querySelectorAll(".exlog [data-ex]").forEach(b=>b.onclick=()=>this.liveExerciseMenu(+b.dataset.ex));
     v.querySelectorAll(".setrow .done").forEach(b=>{
       b.onclick=()=>{
         const st=ses.exercises[+b.dataset.e].sets[+b.dataset.s];
@@ -2709,6 +2780,18 @@ const App={
     this.startTimer();
   },
 
+  liveExerciseMenu(i){
+    const ses=this._session, ex=ses.exercises[i]; if(!ex) return;
+    this.sheet(`<h2 id="sheet-title">${esc(ex.name)}</h2><div class="sub">עריכת התרגיל באימון הזה</div>
+      <div class="field"><label for="lxn">שם התרגיל</label><input id="lxn" value="${esc(ex.name)}"></div>
+      <button type="button" class="btn sm" id="lxSave" style="margin-bottom:10px">שמירת השם</button>
+      <button type="button" class="btn danger sm" id="lxDel">${UI.trash({s:16})} הסרת התרגיל מהאימון</button>`);
+    $("#lxSave").onclick=()=>{ const n=$("#lxn").value.trim(); if(!n){ toast("הכניסי שם"); return; } ex.name=n; this.closeSheet(); this.render(); };
+    $("#lxDel").onclick=()=>{
+      const snap=JSON.parse(JSON.stringify(ex)); ses.exercises.splice(i,1); this.closeSheet(); this.render();
+      toast("התרגיל הוסר",{label:"ביטול",run:()=>{ if(this._session===ses){ ses.exercises.splice(Math.min(i,ses.exercises.length),0,snap); this.render(); } }});
+    };
+  },
   addLiveExercise(){
     const recent=[...new Set(Object.values(DB.state.sessions).flatMap(s=>(s.exercises||[]).map(e=>e.name)))].slice(0,12);
     this.sheet(`<h2 id="sheet-title">הוספת תרגיל</h2>
