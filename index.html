@@ -3096,12 +3096,18 @@ const App={
       <div class="srow" style="margin-top:18px"><span class="l">מצב תצוגה</span>
         <button type="button" class="chip" id="themeBtn">${this.themeLabel()}</button></div>
       ${DB.local?`<div class="srow"><span class="l">גיבוי הנתונים<br><span class="hint">הנתונים שמורים בדפדפן הזה בלבד</span></span>
-        <span style="display:flex;gap:8px"><button type="button" class="chip" id="bkOut">ייצוא</button><button type="button" class="chip" id="bkIn">ייבוא</button></span>
+        <span style="display:flex;gap:8px"><button type="button" class="chip" id="bkOut">ייצוא</button><button type="button" class="chip" id="bkIn">ייבוא</button><button type="button" class="chip" id="bkPaste">הדבקה</button></span>
         <input type="file" accept=".json,application/json" id="bkFile" class="vh"></div>`:""}`,true);
     if(DB.local){
       $("#bkOut").onclick=()=>{ const bl=new Blob([DB.exportAll()],{type:"application/json"}), u=URL.createObjectURL(bl), a=document.createElement("a");
         a.href=u; a.download="talia-tracker-"+todayStr()+".json"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),2000); toast("הגיבוי נוצר ✓"); };
       $("#bkIn").onclick=()=>$("#bkFile").click();
+      $("#bkPaste").onclick=()=>{
+        this.sheet(`<h2 id="sheet-title">ייבוא בהדבקה</h2><div class="sub">הדביקי כאן את הטקסט שהעתקת. הנתונים הקיימים באתר יוחלפו.</div>
+          <div class="field"><label for="bkTxt">הטקסט</label><textarea id="bkTxt" rows="6" dir="ltr" style="width:100%;font-family:monospace;font-size:13px" placeholder='{"app": "talia-tracker", ...'></textarea></div>
+          <button type="button" class="btn" id="bkGo">ייבוא</button>`);
+        $("#bkGo").onclick=()=>{ try{ DB.importAll($("#bkTxt").value.trim()); this.closeSheet(); toast("הנתונים נטענו ✓"); }catch(e){ toast("הטקסט לא תקין"); } };
+      };
       $("#bkFile").onchange=async()=>{ const f=$("#bkFile").files[0]; if(!f) return; try{ DB.importAll(await f.text()); this.closeSheet(); toast("הנתונים נטענו ✓"); }catch(e){ toast("הקובץ לא תקין"); } };
     }
     const av=$("#stAv"), file=$("#stFile");
